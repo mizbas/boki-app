@@ -69,6 +69,9 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--link);outline-of
 /* 採点後の「次の問題」は、スクロールしなくても押せるように下に残す */
 .next{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom,0px));background:var(--slip);margin:0;padding:10px 0;z-index:2}.res{scroll-margin-bottom:136px}
 @media(min-width:760px){.next{bottom:0}.res{scroll-margin-bottom:76px}}
+.ex h3{font-size:16px;margin:20px 0 4px;color:var(--link)}
+.why{margin:6px 0 4px;max-width:560px}.why td{font-size:15px;line-height:1.5}.why td+td{white-space:nowrap}.why small{display:block;font-size:13px;color:var(--sub)}
+.facts details{margin-bottom:22px}.why th{white-space:nowrap}.why th,.why td{border-width:0 0 1px;padding-left:0}
 .err{color:var(--pen);font-weight:700}
 
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}

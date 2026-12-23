@@ -33,6 +33,22 @@ B.choices = (q, era, r) => {
   for (const a of [...new Set([...near, ...topic, '雑費', '借入金', '未収入金', '売上', '給料', '土地'].filter(ok))]) { if (out.length >= size) break; if (!out.some(b => clashes(a, b))) out.push(a); }
   return out.sort((a, b) => B.order.indexOf(a) - B.order.indexOf(b));
 };
+// 解説。それぞれの科目が、増えたのか減ったのか、なぜその側に書くのか
+B.why = (dr, cr) => {
+  const has = (x, f) => x.some(([a]) => f(a)), names = [...new Set([...dr.map(x => 'd' + x[0]), ...cr.map(x => 'c' + x[0])])], pl = a => /収益|費用/.test(B.groupOf[a]);
+  return names.map(k => {
+    const d = k[0] === 'd', a = k.slice(1), g = B.groupOf[a], other = d ? cr : dr, side = d ? '借方' : '貸方';
+    let kind = g, move;
+    if (a === '現金過不足') { kind = '仮の科目'; move = has(other, x => x === '現金') ? (d ? '不足を記録' : '過剰を記録') : d ? '過剰の記録を消す' : '不足の記録を消す'; }
+    else if (a === '損益') { kind = '集計の科目'; move = has(other, x => x === '繰越利益剰余金') ? (d ? '利益を移す' : '損失を移す') : d ? '費用を集める' : '収益を集める'; }
+    else if (pl(a) && has(other, x => x === '損益')) move = '損益へ移す';
+    else if (/引当金$|累計額$/.test(a)) { kind = '資産から引く科目'; move = d ? '減った' : '増えた'; }
+    else move = (g === '資産' || g === '費用') === d ? '増えた' : '減った';
+    return { a, side, kind, move, mean: B.mean[a] };
+  });
+};
+// 解説の文を「科目の理由」と「金額の計算」に分ける
+B.exOf = q => { const [why, sum] = q.ex.split('##'); return { why, sum: sum || (q.dr.length + q.cr.length > 2 ? '問題文の金額を、それぞれそのまま使います。' : `問題文の¥${B.yen(q.dr[0][1])}をそのまま使います。`) }; };
 // 出題用に、金額と選択肢を決める
 B.issue = (id, era, seed) => {
   const r = B.rand(seed), q = B.byId[id], ks = B.scalesFor(q), v = B.scale(q, ks[Math.floor(r() * ks.length)]);

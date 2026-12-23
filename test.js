@@ -17,6 +17,23 @@ for (const q of B.journals) {
     ok(!B.gradeJournal(v, v.cr, v.dr), '左右逆を正解にした ' + q.id);
   }
 }
+// 解説。金額の根拠があること、書いてある計算が合っていること
+const calcs = (id, t) => { for (const m of t.matchAll(/[（¥\d][¥\d,.%×÷＋−（）か月年個株]*[×÷＋−][¥\d,.%×÷＋−（）か月年個株]*＝¥([\d,]+)/g)) {
+  const x = m[0].split('＝')[0].replace(/[¥,年個株]|か月/g, '').replace(/([\d.]+)%/g, '($1/100)').replace(/[×÷＋−（）]/g, c => '*/+-()'['×÷＋−（）'.indexOf(c)]);
+  let v; try { v = eval(x); } catch (e) { v = NaN; } ok(Math.abs(v - +m[1].replace(/,/g, '')) < 1e-6, '解説の計算 ' + id + ' ' + m[0]); } };
+const seen = new Set();
+for (const q of B.journals) {
+  ok(!seen.has(q.text), '同じ問題文 ' + q.id); seen.add(q.text); calcs(q.id, q.ex);
+  const yen = new Set([...(q.text + q.ex).matchAll(/¥([\d,]+)/g)].map(m => +m[1].replace(/,/g, '')));
+  for (const [a, v] of [...q.dr, ...q.cr]) ok(yen.has(v), '金額の説明なし ' + q.id + a + v);
+  ok(q.ex.includes('##') || q.dr.length + q.cr.length > 2 || q.text.includes('¥' + B.yen(q.dr[0][1])), '計算の説明なし ' + q.id);
+  for (const x of B.why(q.dr, q.cr)) ok(x.mean && x.kind && x.move, '考え方 ' + q.id + x.a);
+}
+for (const a of B.order) ok(B.mean[a], '科目の意味 ' + a); for (const a in B.mean) ok(B.groupOf[a], '余分な意味 ' + a);
+for (const q of B.books) for (const e of typeof q.ex === 'string' ? [q.ex] : q.ex.map(x => x.calc)) { calcs(q.id, e); ok(/。/.test(e), '解説が短い ' + q.id); }
+{ const w = (d, c, a, s, m) => ok(B.why(d.map(x => [x, 1]), c.map(x => [x, 1])).some(x => x.a === a && x.side === s && x.move === m), '増減 ' + a + m);
+  w(['現金'], ['売掛金'], '売掛金', '貸方', '減った'); w(['仕入'], ['買掛金'], '買掛金', '貸方', '増えた'); w(['減価償却費'], ['備品減価償却累計額'], '備品減価償却累計額', '貸方', '増えた');
+  w(['現金過不足'], ['現金'], '現金過不足', '借方', '不足を記録'); w(['通信費'], ['現金過不足'], '現金過不足', '貸方', '不足の記録を消す'); w(['現金過不足'], ['売掛金'], '現金過不足', '借方', '過剰の記録を消す'); w(['損益'], ['繰越利益剰余金'], '損益', '借方', '利益を移す'); w(['売上'], ['損益'], '売上', '借方', '損益へ移す'); }
 for (const a in B.near) { ok(B.groupOf[a], 'near ' + a); for (const b of B.near[a].split(' ')) ok(B.groupOf[b], 'near先 ' + b); }
 for (const l of B.lessons) { for (const j of l.js) { ok(B.byId[j], l.id + ' ' + j); ok(!l.era || !B.byId[j].era || l.era === B.byId[j].era, 'レッスンの範囲 ' + l.id + j); } for (const q of l.qs) ok(q.length === 3 && q[1].length >= 2 && new Set(q[1]).size === q[1].length, '確認問題 ' + l.id); }
 B.scenarios.forEach((sc, i) => {

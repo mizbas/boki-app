@@ -53,12 +53,15 @@ const sums = () => $$('.je', main).forEach(j => { const t = [0, 1].map(i => $$(`
 const rowsOf = a => a.map(([x, v]) => [x, B.num(v)]).filter(([x, v]) => x || v);
 const entry = (dr, cr) => `<table class="slip"><thead><tr><th>借方</th><th>貸方</th></tr></thead><tbody>${Array.from({ length: Math.max(dr.length, cr.length) }, (_, i) =>
   `<tr>${[dr[i], cr[i]].map(x => `<td>${x ? `<span class="en"><span>${x[0]}</span><span>${yen(x[1])}</span></span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+// 解説。科目、増減と左右、金額の順に見せる
+const whyTable = (dr, cr) => `<table class="why"><thead><tr><th>科目</th><th>増減</th><th>側</th></tr></thead><tbody>${B.why(dr, cr).map(x => `<tr><td><b>${x.a}</b><small>${x.mean}</small></td><td>${x.kind}<br>${x.move}</td><td>${x.side}</td></tr>`).join('')}</tbody></table>`;
+const explain = v => { const e = B.exOf(v); return `<div class="ex"><h3>科目の選び方</h3><p>${e.why}</p><h3>増減と、書く側</h3>${whyTable(v.dr, v.cr)}<h3>金額</h3><p>${e.sum}</p></div>`; };
 const text = t => t.split('//').join('<br>');
 // 電卓を開いているとき、押すと電卓に入る金額
 const nums = t => t.replace(/¥\d[\d,]*/g, m => `<span class="num">${m}</span>`);
 // 模試では分野名を出さない（答えのヒントになるため）
 const problem = (v, extra = '', exam) => `<div class="top"><span>${exam ? '' : B.topics[v.topic]}</span><span>${extra}</span></div><p class="q">${nums(text(v.text))}</p>`;
-const result = (v, dr, cr, good) => `<div class="res" role="status">${circle(good)}<h2>${good ? '正解' : '不正解'}</h2>${good || !B.hint(v, dr, cr) ? '' : `<p style="padding-right:84px">${B.hint(v, dr, cr)}</p>`}${entry(v.dr, v.cr)}<p>${v.ex}</p>${good ? '' : '<p class="small">「間違えた問題」に入れました。ホームからいつでも解き直せます。</p>'}</div>`;
+const result = (v, dr, cr, good) => `<div class="res" role="status">${circle(good)}<h2>${good ? '正解' : '不正解'}</h2>${good || !B.hint(v, dr, cr) ? '' : `<p style="padding-right:84px">${B.hint(v, dr, cr)}</p>`}${entry(v.dr, v.cr)}${explain(v)}${good ? '' : '<p class="small">「間違えた問題」に入れました。ホームからいつでも解き直せます。</p>'}</div>`;
 
 const bookHTML = (q, ans = {}, graded) => {
   // 欄の名前（行の科目＋列の見出し）。読み上げと、電卓の「入力先」に使う
@@ -85,7 +88,7 @@ const bookHTML = (q, ans = {}, graded) => {
   q.tables.forEach((t, i) => { if ((t.pair || 0) !== open) { if (open) out += '</div>'; if (t.pair) out += '<div class="pair">'; open = t.pair || 0; } out += table(t, i); });
   return out + (open ? '</div>' : '');
 };
-const bookEx = q => typeof q.ex === 'string' ? `<p>${q.ex}</p>` : `<p>決算整理仕訳は次のとおりです。</p><ol class="facts">${q.ex.map(e => `<li>${e.calc}${entry(e.dr, e.cr)}</li>`).join('')}</ol>`;
+const bookEx = q => typeof q.ex === 'string' ? `<div class="ex">${q.ex[0] === '<' ? q.ex : `<p>${q.ex}</p>`}</div>` : `<p>決算整理仕訳は次のとおりです。</p><ol class="facts">${q.ex.map(e => `<li>${e.calc}${entry(e.dr, e.cr)}<details><summary>科目の増減を見る</summary>${whyTable(e.dr, e.cr)}</details></li>`).join('')}</ol>`;
 const readBook = el => { const a = {}; $$('[data-k]', el).forEach(x => { const v = x.type === 'checkbox' ? x.checked : x.value; if (v) a[x.dataset.k] = v; }); return a; };
 const getter = a => (t, r, c) => a[`${t}-${r}-${c}`] ?? '';
 
@@ -256,7 +259,7 @@ const mockEnd = late => {
   st.mocks.push({ d: today(), s: r.total }); st.mocks = st.mocks.slice(-30); st.mock = null; mk = null; save();
   put(`<div class="wrap"><h1>${late ? '時間になりました。' : ''}${r.total >= 70 ? '合格点です' : '合格まであと' + (70 - r.total) + '点'}</h1><p class="score">${r.total}<small>点</small></p>
   <ul class="list read" style="margin-top:20px">${['第1問', '第2問', '第3問'].map((t, i) => `<li><div class="row"><span class="t"><b>${t}</b></span><span class="v">${r.p[i]} / ${P[i]}点</span></div></li>`).join('')}</ul>
-  <h2>第1問の答え</h2>${js.map((x, i) => `<details><summary>${i + 1}　${x.good ? '正解' : '<b class="err">不正解</b>'}　${B.topics[x.v.topic]}</summary><div class="read"><p style="margin-top:8px">${text(x.v.text)}</p>${x.good ? '' : `<p class="small">あなたの答え</p>${x.d.length || x.c.length ? entry(x.d.map(([n, v]) => [esc(n), v]), x.c.map(([n, v]) => [esc(n), v])) : '<p>未記入</p>'}<p class="small">正しい答え</p>`}${entry(x.v.dr, x.v.cr)}<p>${x.v.ex}</p></div></details>`).join('')}
+  <h2>第1問の答え</h2>${js.map((x, i) => `<details><summary>${i + 1}　${x.good ? '正解' : '<b class="err">不正解</b>'}　${B.topics[x.v.topic]}</summary><div class="read"><p style="margin-top:8px">${text(x.v.text)}</p>${x.good ? '' : `<p class="small">あなたの答え</p>${x.d.length || x.c.length ? entry(x.d.map(([n, v]) => [esc(n), v]), x.c.map(([n, v]) => [esc(n), v])) : '<p>未記入</p>'}<p class="small">正しい答え</p>`}${entry(x.v.dr, x.v.cr)}${explain(x.v)}</div></details>`).join('')}
   ${bs.map((x, i) => `<h2>${i < 2 ? `第2問(${i + 1})` : '第3問'}　${x.q.title}</h2><details><summary>${x.g.all}か所中${x.g.ok}か所正解。答えと解説を見る</summary>${bookHTML(x.q, x.a, true)}${bookEx(x.q)}</details>`).join('')}
   <div class="acts"><a class="btn main" href="#drill">仕訳ドリルへ</a><a class="btn" href="#home">ホームへ</a></div></div>`);
 };
