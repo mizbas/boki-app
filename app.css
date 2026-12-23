@@ -18,9 +18,9 @@ button{cursor:pointer}
 .read{max-width:42em}
 .small{font-size:14px;color:var(--sub)}
 
-header{display:flex;align-items:center;gap:20px;background:var(--band);color:#fff;padding:0 16px;min-height:52px;position:sticky;top:0;z-index:5}
+header{display:flex;align-items:center;gap:14px;background:var(--band);color:#fff;padding:0 16px;min-height:52px;position:sticky;top:0;z-index:5}
 header a{color:#fff;text-decoration:none}
-.brand{font-size:19px;flex:1}.cog{font-size:14px;padding:12px 0}
+.brand{font-size:19px;flex:1}.cog{font-size:14px;padding:12px 0;white-space:nowrap}
 nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav a{color:var(--sub);text-align:center;font-size:13px;line-height:1.4;padding:7px 0 8px;border-top:3px solid transparent;margin-top:-1px;white-space:nowrap}
 nav svg{display:block;width:23px;height:23px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
