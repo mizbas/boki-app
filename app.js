@@ -125,6 +125,8 @@ const finish = () => {
 // ---- 画面 ----
 const whenForm = () => `<fieldset class="seg"><legend class="small">試験を受けるのはいつですか？ 出題範囲が変わります。</legend>
   ${[['old', '2027年3月まで（手形あり）'], ['new', '2027年4月から、またはまだ決めていない']].map(([v, t]) => `<label><input type="radio" name="when" id="when-${v}" value="${v}" ${st.when === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+// ほかの勉強アプリ
+const APPS = [['テスト仕様書ドリル', 'JSTQB Foundation Level', 'https://mizbas.github.io/jstqb-app/'], ['クラウド構成ドリル', 'AWS クラウドプラクティショナー', 'https://mizbas.github.io/aws-app/']];
 const home = () => {
   const d = due(), ls = lessons(), next = ls.find(l => !st.les[l.id]), n = ls.filter(l => st.les[l.id]).length;
   const day = +today().replace(/-/g, ''), learnt = [...new Set(ls.filter(l => st.les[l.id]).flatMap(l => l.js))].filter(i => B.inEra(B.byId[i], era()));
@@ -141,7 +143,8 @@ const home = () => {
     <li>${wr ? `<button class="row" data-do="wrong"><span class="t"><b>間違えた問題</b><small>正解するまでここに残ります</small></span><span class="v pen">${wr}問</span></button>` : '<div class="row"><span class="t"><b>間違えた問題</b><small>今はありません。間違えるとここに入り、いつでも解き直せます。</small></span></div>'}</li>
     <li>${wk.length ? `<button class="row" data-do="weak"><span class="t"><b>苦手を重点的に解く</b><small>${wk.map(x => B.topics[x.k]).join('、')}</small></span><span class="v pen">10問</span></button>` : `<div class="row"><span class="t"><b>苦手な分野</b><small>${Object.values(st.t).some(h => h.length >= 3) ? '今のところ見つかっていません。' : '同じ分野を3問以上解くと、自動で見つけます。'}</small></span></div>`}</li>
     ${next ? `<li><a href="#lesson-${next.id}"><span class="t"><b>${next.title}</b><small>${n ? '次のレッスン' : '最初のレッスン'}</small></span><span class="v">${n} / ${ls.length}本</span></a></li>` : ''}
-    <li><button class="row" data-do="mix"><span class="t"><b>仕訳を10問解く</b><small>いろいろな分野から出します</small></span><span class="v">今日 ${st.days[today()] || 0}問</span></button></li></ul></section>
+    <li><button class="row" data-do="mix"><span class="t"><b>仕訳を10問解く</b><small>いろいろな分野から出します</small></span><span class="v">今日 ${st.days[today()] || 0}問</span></button></li></ul>
+  <h2>ほかの勉強アプリ</h2><ul class="list">${APPS.map(([n, s, u]) => `<li><a href="${u}"><span class="t"><b>${n}</b><small>${s}</small></span><span class="v">開く</span></a></li>`).join('')}</ul></section>
   <section><h2>いまの成績</h2><div class="tee" role="group" aria-label="仕訳${all.length}問のうち、できた${done}問、残り${all.length - done}問"><p>仕訳 ${all.length}問</p><div><span>できた</span><b>${done}</b></div><div><span>残り</span><b>${all.length - done}</b></div></div>
   <h2>試験の形</h2><p>3級は60分で3題以内、70%以上で合格です。このアプリでは、次のように対応しています。</p><ul class="list">
     <li><a href="#drill"><span class="t"><b>第1問</b><small>仕訳</small></span><span class="v">${B.points(era())[0]}点</span></a></li><li><a href="#books"><span class="t"><b>第2問</b><small>帳簿、勘定記入、語句</small></span><span class="v">${B.points(era())[1]}点</span></a></li><li><a href="#books"><span class="t"><b>第3問</b><small>決算</small></span><span class="v">${B.points(era())[2]}点</span></a></li></ul></section></div></div>`);
