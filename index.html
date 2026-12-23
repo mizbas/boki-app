@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>簿記の伝票ドリル</title>
+<meta name="claude:search" content="日商簿記3級の学習アプリ。レッスンを読み、振替伝票の形で仕訳を入力して赤ペンで採点される。帳簿と決算の表、60分の模擬試験、間違えた問題の復習、苦手な分野を選んで出す練習、電卓がある。白い振替伝票と罫線の入った紺色の画面。簿記アプリ、仕訳ドリル、仕訳練習。">
+<meta name="description" content="日商簿記3級を、スマホとPCで無料で勉強できます。仕訳175問、レッスン27本、決算問題、模擬試験つき。2027年4月からの新しい出題範囲にも対応。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142a6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#home">簿記の伝票ドリル</a>
+  <nav id="nav" aria-label="メニュー"></nav>
+  <a class="cog" href="#prefs">設定</a>
+</header>
+<main id="main"><p class="wrap">読み込み中です。</p></main>
+<dialog id="ask"><p id="askText"></p><div class="acts"><button id="askNo" class="btn">やめる</button><button id="askYes" class="btn main"></button></div></dialog>
+<button id="fab" type="button" hidden>電卓</button>
+<div id="calc" role="group" aria-label="電卓" tabindex="-1" hidden></div>
+<noscript><p class="wrap">このアプリを使うには、ブラウザのJavaScriptを有効にしてください。</p></noscript>
+<script src="data/accounts.js"></script>
+<script src="data/journal.js"></script>
+<script src="data/lessons.js"></script>
+<script src="data/closing.js"></script>
+<script src="data/books.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
