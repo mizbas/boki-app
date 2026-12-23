@@ -49,7 +49,7 @@ const slipForm = (v, ans, rows = 2) => {
 };
 const readSlip = el => [0, 1].map(s => $$(`select[data-k^="${s}-"]`, el).map((x, i) => [x.value, $(`[data-k="${s}-${i}-v"]`, el).value]));
 // 借方と貸方の合計。そろったら印を付ける
-const sums = () => $$('.je', main).forEach(j => { const t = [0, 1].map(i => $$(`[data-k^="${i}-"].amt`, j).reduce((x, e) => x + (B.num(e.value) || 0), 0)); $$('.sum output', j).forEach((o, i) => o.textContent = t[i] ? yen(t[i]) : ''); j.classList.toggle('even', t[0] > 0 && t[0] === t[1]); });
+const sums = () => ($$('.je', main).forEach(j => { const t = [0, 1].map(i => $$(`[data-k^="${i}-"].amt`, j).reduce((x, e) => x + (B.num(e.value) || 0), 0)); $$('.sum output', j).forEach((o, i) => o.textContent = t[i] ? yen(t[i]) : ''); j.classList.toggle('even', t[0] > 0 && t[0] === t[1]); }), subs());
 const rowsOf = a => a.map(([x, v]) => [x, B.num(v)]).filter(([x, v]) => x || v);
 const entry = (dr, cr) => `<table class="slip"><thead><tr><th>借方</th><th>貸方</th></tr></thead><tbody>${Array.from({ length: Math.max(dr.length, cr.length) }, (_, i) =>
   `<tr>${[dr[i], cr[i]].map(x => `<td>${x ? `<span class="en"><span>${x[0]}</span><span>${yen(x[1])}</span></span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -72,31 +72,73 @@ const bookHTML = (q, ans = {}, graded) => {
     let g = '', n = 0; for (const [h, w] of t.head2 || []) { if (c >= n && c < n + w) g = h; n += w; }
     return [t.rows[r].find(x => str(x) && !/^[\d/]+$/.test(x)) || t.cap, g, t.head[c]].filter(Boolean).join(' ');
   };
-  const cell = (c, k, t) => {
-    if (!B.isCell(c)) return typeof c === 'number' ? `<td class="r"><span class="num">${yen(c)}</span></td>` : `<td>${c}</td>`;
+  const inner = (c, k, t) => {
+    if (!B.isCell(c)) return typeof c === 'number' ? `<span class="num">${yen(c)}</span>` : c;
     const v = ans[k], good = graded && B.cellOk(c, v), dis = graded ? 'disabled' : '', cls = graded ? (good ? (c.n === 0 || c.c === false ? '' : 'good') : 'bad') : '';
     const fix = graded && !good ? `<span class="fix">${'n' in c ? (c.n ? yen(c.n) : '空欄') : 's' in c ? c.s : c.c ? '記入する' : '記入しない'}</span>` : '';
-    if ('n' in c) return `<td>${amt(k, v ?? '', nameOf(t, k), dis).replace('class="amt"', `class="amt ${cls}"`).replace('placeholder="金額"', '')}${fix}</td>`;
-    if ('s' in c) return `<td><select class="${cls}" data-k="${k}" ${dis} aria-label="${nameOf(t, k)}"><option value="">選ぶ</option>${c.o.slice().sort().map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>${fix}</td>`;
-    return `<td><input type="checkbox" class="${cls}" data-k="${k}" ${v ? 'checked' : ''} ${dis} aria-label="記入する">${fix}</td>`;
+    if ('n' in c) return amt(k, v ?? '', nameOf(t, k), dis).replace('class="amt"', `class="amt ${cls}"`).replace('placeholder="金額"', '') + fix;
+    if ('s' in c) return `<select class="${cls}" data-k="${k}" ${dis} aria-label="${nameOf(t, k)}"><option value="">選ぶ</option>${c.o.slice().sort().map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>${fix}`;
+    return `<input type="checkbox" class="${cls}" data-k="${k}" ${v ? 'checked' : ''} ${dis} aria-label="${nameOf(t, k)}に記入する">${fix}`;
   };
-  // 勘定の表は、スマホでは借方と貸方を上下に分けて横スクロールをなくす
+  const cell = (c, k, t) => `<td${typeof c === 'number' ? ' class="r"' : ''}>${inner(c, k, t)}</td>`;
   const narrow = matchMedia('(max-width:640px)').matches;
-  const half = (t, ti, from, side) => `<table class="bk half"><caption>${t.cap}　${side}</caption><thead><tr>${t.head.slice(from, from + 3).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => r.slice(from, from + 3).every(c => c === '') ? '' : `<tr>${r.slice(from, from + 3).map((c, i) => cell(c, `${ti}-${ri}-${from + i}`, t)).join('')}</tr>`).join('')}</tbody></table>`;
-  const table = (t, ti) => narrow && t.head.join() === '日付,摘要,借方,日付,摘要,貸方' ? `<div class="halves">${half(t, ti, 0, '借方')}${half(t, ti, 3, '貸方')}</div>` : `<div class="tbl"><div class="hd" aria-hidden="true"></div><div class="scroll"><table class="bk ${t.cls || ''}"><caption>${t.cap}</caption><thead>${t.head2 ? `<tr>${t.head2.map(([h, n]) => `<th colspan="${n}">${n > 1 ? `<span class="g">${h}</span>` : h}</th>`).join('')}</tr>` : ''}<tr>${t.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((c, ci) => cell(c, `${ti}-${ri}-${ci}`, t)).join('')}</tr>`).join('')}</tbody></table></div></div>`;
-  let out = `<div class="q">${nums(q.text)}</div>`, open = 0;
-  q.tables.forEach((t, i) => { if ((t.pair || 0) !== open) { if (open) out += '</div>'; if (t.pair) out += '<div class="pair">'; open = t.pair || 0; } out += table(t, i); });
+  const wrap = x => `<div class="tbl"><div class="hd" aria-hidden="true"></div><div class="scroll">${x}</div></div>`;
+  const plain = (t, ti) => `<table class="bk ${t.cls || ''}"><caption>${t.cap}</caption><thead>${t.head2 ? `<tr>${t.head2.map(([h, n]) => `<th colspan="${n}">${n > 1 ? `<span class="g">${h}</span>` : h}</th>`).join('')}</tr>` : ''}<tr>${t.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((c, ci) => cell(c, `${ti}-${ri}-${ci}`, t)).join('')}</tr>`).join('')}</tbody></table>`;
+  // ここから、スマホで横に動かさずに入力するための形
+  // 1. 左右に分かれた表は、借方と貸方を上下に分ける
+  const half = (t, ti, from, m, side) => `<table class="bk half${m}"><caption>${t.cap}　${side}</caption><thead><tr>${t.head.slice(from, from + m).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => r.slice(from, from + m).every(c => c === '') ? '' : `<tr>${r.slice(from, from + m).map((c, i) => cell(c, `${ti}-${ri}-${from + i}`, t)).join('')}</tr>`).join('')}</tbody></table>`;
+  // 2. 精算表は、修正記入、損益計算書、貸借対照表を順に切り替える
+  const steps = (t, ti) => {
+    const gs = t.head2.slice(2).map(([h], i) => {
+      let bad = 0;
+      const body = t.rows.map((r, ri) => {
+        const cs = [3 + i * 2, 4 + i * 2]; if (cs.every(c => r[c] === '')) return '';
+        if (graded) bad += cs.filter(c => B.isCell(r[c]) && !B.cellOk(r[c], ans[`${ti}-${ri}-${c}`])).length;
+        const tb = [1, 2].map(c => typeof r[c] === 'number' ? `残高 ${'借貸'[c - 1]} ${yen(r[c])}` : '').join('');
+        return `<tr><td>${r[0]}<small data-r="${ti}-${ri}" data-tb="${tb}" data-fix="${i ? 1 : ''}">${tb}</small></td>${cs.map(c => cell(r[c], `${ti}-${ri}-${c}`, t)).join('')}</tr>`; }).join('');
+      return { h, bad, body }; });
+    return `<div class="steps"><h2>${t.cap}</h2><div class="tabs">${gs.map((g, i) => `<button type="button" data-do="step" data-i="${i}" aria-pressed="${!i}">${g.h}${graded ? `<small>${g.bad ? `間違い${g.bad}` : '全部正解'}</small>` : ''}</button>`).join('')}</div>${gs.map((g, i) => `<div class="step" ${i ? 'hidden' : ''}>${wrap(`<table class="bk st"><caption>${g.h}</caption><thead><tr><th>科目</th><th>借方</th><th>貸方</th></tr></thead><tbody>${g.body}</tbody></table>`)}${gs[i + 1] ? `<button type="button" class="btn" data-do="step" data-i="${i + 1}">次は${gs[i + 1].h}</button>` : ''}</div>`).join('')}</div>`;
+  };
+  // 3. そのほかの横に長い表は、1行を1つのまとまりにして縦に並べる
+  const cards = (t, ti) => {
+    const n = /\bdt\b/.test(t.cls) || t.head[0] === '日付' ? 2 : 1, list = [];
+    t.rows.forEach((r, ri) => { if (list.length && r.slice(0, n).every(c => c === '')) list[list.length - 1].push(ri); else list.push([ri]); });
+    let at = 0; const g2 = t.head2 ? t.head2.map(([h, w]) => [h, (at += w) - w, w]).filter(g => g[1] >= n) : t.head.slice(1).join() === '借方,金額,貸方,金額' ? [['借方', 1, 2], ['貸方', 3, 2]] : null;
+    const one = (ri, c) => inner(t.rows[ri][c], `${ti}-${ri}-${c}`, t);
+    return `<div class="cards"><h2>${t.cap}</h2>${list.map(rs => {
+      const r = t.rows[rs[0]], name = r.slice(0, n).filter(c => typeof c === 'string' && c).map(c => /^\d+$/.test(c) ? c + '日' : c).join('　');
+      const body = g2 ? (t.head2 ? `<div class="gl gh w${g2[0][2]}"><span></span>${t.head.slice(g2[0][1], g2[0][1] + g2[0][2]).map(h => `<span>${h}</span>`).join('')}</div>` : '') + g2.map(([h, from, w]) => rs.filter(ri => t.rows[ri].slice(from, from + w).some(c => c !== '')).map((ri, i) => `<div class="gl w${w}"><span>${i ? '' : h}</span>${t.rows[ri].slice(from, from + w).map((_, c) => `<div>${one(ri, from + c)}</div>`).join('')}</div>`).join('')).join('')
+        : `<div class="fs">${r.map((c, i) => c === '' || (i < n && !B.isCell(c)) ? '' : c.c !== undefined ? `<label class="chk">${one(rs[0], i)}<span>${t.head[i]}</span></label>` : `<div class="fd"><span>${t.head[i] || '摘要'}</span>${typeof c === 'string' ? `<span class="tx">${c}</span>` : one(rs[0], i)}</div>`).join('')}</div>`;
+      return `<section class="card"><h3>${name}</h3>${body}</section>`; }).join('')}</div>`;
+  };
+  const asks = t => t.rows.some(r => r.some(B.isCell));
+  const table = (t, ti) => {
+    const m = t.head.length / 2;
+    if (narrow && asks(t)) {
+      if (t.head2?.[1]?.[0] === '残高試算表') return steps(t, ti);
+      if (t.head.length > 3 && (t.head[0] === t.head[m] || t.head.join() === '借方,金額,貸方,金額')) return `<div class="halves">${half(t, ti, 0, m, '借方')}${half(t, ti, m, m, '貸方')}</div>`;
+      if (t.head.length > 3) return cards(t, ti);
+    }
+    return wrap(plain(t, ti));
+  };
+  // 問題文と、入力欄のない最初の資料は、入力中も上に出しておけるように1つにまとめる
+  let first = q.tables.findIndex(asks), open = 0;
+  let out = `<div class="src"><div class="q">${nums(q.text)}</div>${q.tables.slice(0, first).map((t, i) => `<div class="scroll">${plain(t, i)}</div>`).join('')}</div>`;
+  q.tables.forEach((t, i) => { if (i < first) return; if ((t.pair || 0) !== open) { if (open) out += '</div>'; if (t.pair) out += '<div class="pair">'; open = t.pair || 0; } out += table(t, i); });
   return out + (open ? '</div>' : '');
 };
+const tools = '<div class="tools"><button type="button" class="btn" data-do="peek">問題を見る</button><button type="button" class="btn" data-do="calc">電卓</button></div>';
+// 精算表の科目の下に、残高と、自分が入れた修正の金額を出す
+const subs = () => $$('small[data-r]', main).forEach(e => { const f = e.dataset.fix ? [3, 4].map(c => $(`[data-k="${e.dataset.r}-${c}"]`, e.closest('.steps'))?.value).map((v, i) => v ? `修正 ${'借貸'[i]} ${v}` : '') : []; e.innerHTML = [e.dataset.tb, ...f].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(''); });
 const bookEx = q => typeof q.ex === 'string' ? `<div class="ex">${q.ex[0] === '<' ? q.ex : `<p>${q.ex}</p>`}</div>` : `<p>決算整理仕訳は次のとおりです。</p><ol class="facts">${q.ex.map(e => `<li>${e.calc}${entry(e.dr, e.cr)}<details><summary>科目の増減を見る</summary>${whyTable(e.dr, e.cr)}</details></li>`).join('')}</ol>`;
 const readBook = el => { const a = {}; $$('[data-k]', el).forEach(x => { const v = x.type === 'checkbox' ? x.checked : x.value; if (v) a[x.dataset.k] = v; }); return a; };
 const getter = a => (t, r, c) => a[`${t}-${r}-${c}`] ?? '';
 
 const ask = (msg, yes) => new Promise(done => { const d = $('#ask'); $('#askText').textContent = msg; $('#askYes').textContent = yes; $('#askYes').onclick = () => { d.close(); done(true); }; $('#askNo').onclick = () => d.close(); d.onclose = () => done(false); d.showModal(); });
-const put = (html, keep) => { main.innerHTML = html; if (!keep) { scrollTo(0, 0); const h = $('h1', main); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } sums(); calcSync(true); };
+const put = (html, keep) => { root.classList.remove('peek'); main.innerHTML = html; if (!keep) { scrollTo(0, 0); const h = $('h1', main); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } sums(); calcSync(true); };
 // 帳簿の表は、下へ動かしても列の見出しが残るように、見出しの写しを上に固定する
 const headSync = () => {
-  const top = Math.max(0, ...[$('header'), $('.bar2', main), root.classList.contains('calc-on') && $('#bk .q, [data-f=mock] .q', main)].map(e => { const c = e && getComputedStyle(e); return c?.position === 'sticky' ? parseFloat(c.top) + e.offsetHeight : 0; }));
+  const top = Math.max(0, ...[$('header'), $('.bar2', main), $('.src, [data-f=mock] .q', main)].map(e => { const c = e && getComputedStyle(e); return c?.position === 'sticky' ? parseFloat(c.top) + e.offsetHeight : 0; }));
   let high = 0;
   $$('.tbl', main).forEach(w => {
     const s = $('.scroll', w), t = $('table', s), hd = $('.hd', w), box = document.createElement('div'), c = t.cloneNode(false);
@@ -106,7 +148,7 @@ const headSync = () => {
     high = Math.max(high, c.offsetHeight);
     const lead = [...t.rows[t.rows.length - 1].cells].filter(x => getComputedStyle(x).position === 'sticky').reduce((n, x) => n + x.offsetWidth, 4) + 'px'; s.style.scrollPaddingLeft = lead; w.style.setProperty('--lead', lead);
   });
-  root.style.scrollPaddingTop = high ? top + high + 8 + 'px' : ''; headShow();
+  root.style.scrollPaddingTop = high || top > 60 ? top + high + 8 + 'px' : ''; headShow();
 };
 // 出す直前に幅を測り直す（書体の読み込みや入力で列の幅が変わるため）
 const headShow = () => $$('.hd', main).forEach(h => { const t = $('.scroll table', h.parentNode), y = parseFloat(h.style.top); const was = h.classList.contains('on'), on = h.classList.toggle('on', t.tHead.getBoundingClientRect().top < y && t.getBoundingClientRect().bottom > y + h.firstChild.offsetHeight + 40); if (on && !was) headSync(); });
@@ -214,14 +256,14 @@ let bk = null;
 const book = id => {
   const q = B.byId[id]; if (!q?.tables || !B.inEra(q, era())) { location.hash = 'books'; return; }
   bk = q;
-  put(`<div class="wrap"><a href="#books">問題一覧</a><h1 style="margin-top:10px">${q.title}</h1><form data-f="book"><div id="bk">${bookHTML(q, st.draft[q.id])}</div><div class="acts"><button class="btn main">答え合わせ</button>${st.draft[q.id] ? '<button type="button" class="btn" data-do="fresh">入力を消して最初から</button>' : ''}</div></form></div>`);
+  put(`<div class="wrap"><a href="#books">問題一覧</a><h1 style="margin-top:10px">${q.title}</h1><form data-f="book"><div id="bk">${bookHTML(q, st.draft[q.id])}</div>${tools}<div class="acts"><button class="btn main">答え合わせ</button>${st.draft[q.id] ? '<button type="button" class="btn" data-do="fresh">入力を消して最初から</button>' : ''}</div></form></div>`);
 };
 const checkBook = f => {
   const a = readBook(f), g = B.gradeBook(bk, getter(a)), p = Math.round(g.ok / g.all * 100);
-  st.bk[bk.id] = p; delete st.draft[bk.id]; st.days[today()] = (st.days[today()] || 0) + 1; save();
+  root.classList.remove('peek'); $('.tools', f)?.remove(); st.bk[bk.id] = p; delete st.draft[bk.id]; st.days[today()] = (st.days[today()] || 0) + 1; save();
   $('#bk').innerHTML = `<div class="res" role="status"><h2>${g.all}か所中${g.ok}か所正解</h2></div>${bookHTML(bk, a, true)}<h2>解説</h2>${bookEx(bk)}`;
   $('.acts', f).innerHTML = `<button type="button" class="btn main" data-do="redo">もう一度解く</button><a class="btn" href="#books">問題一覧へ</a>`;
-  calcSync(); scrollTo(0, 0);
+  sums(); calcSync(); scrollTo(0, 0);
 };
 
 // ---- 模擬試験 ----
@@ -241,7 +283,7 @@ const mockRun = (tab = 0) => {
   mk.tab = tab; const a = st.mock.ans, has = k => k in a && JSON.stringify(a[k]).replace(/[\[\]{}",]/g, '');
   const tabs = [...mk.js.map((_, i) => `${i + 1}`), '第2問(1)', '第2問(2)', '第3問'];
   const body = tab < 15 ? `<form class="paper" data-f="mock" style="border:1px solid var(--rule)">${problem(mk.js[tab], `第1問 ${tab + 1} / 15`, true)}${slipForm(mk.js[tab], a[tab])}</form>`
-    : `<form data-f="mock"><h2 style="margin-top:0">${(tab < 17 ? mk.bs[tab - 15] : mk.cs).title}</h2>${bookHTML(tab < 17 ? mk.bs[tab - 15] : mk.cs, a[tab])}</form>`;
+    : `<form data-f="mock"><h2 style="margin-top:0">${(tab < 17 ? mk.bs[tab - 15] : mk.cs).title}</h2>${bookHTML(tab < 17 ? mk.bs[tab - 15] : mk.cs, a[tab])}${tools}</form>`;
   put(`<div class="wrap"><div class="bar2"><span class="time" role="timer" aria-label="残り時間"></span><button class="btn main" data-do="mockend">採点する</button></div><h1 hidden>模擬試験</h1>
   <div class="nums">${tabs.map((t, i) => `<button data-do="tab" data-i="${i}" class="${has(i) ? 'has' : ''}" ${i === tab ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>${body}
   <div class="acts">${tab ? `<button class="btn" data-do="tab" data-i="${tab - 1}">前へ</button>` : ''}${tab < 17 ? `<button class="btn main" data-do="tab" data-i="${tab + 1}">次へ</button>` : ''}</div></div>`);
@@ -299,7 +341,7 @@ const setDest = x => { dest?.classList.remove('dest'); dest = x || null; if (cal
 const seen = new IntersectionObserver(l => fab.classList.toggle('off', !l[l.length - 1].isIntersecting), { rootMargin: '-60px 0px -90px' });
 // 画面が変わるたびに、電卓とボタンの出し入れをそろえる
 const calcSync = fresh => {
-  const f = $('form[data-f]', main), xs = f ? $$('.amt:not(:disabled)', f) : [], can = !!f && !$('.res', f), open = can && calcOn;
+  const f = $('form[data-f]', main), xs = f ? $$('.amt:not(:disabled)', f).filter(x => x.offsetParent) : [], can = !!f && !$('.res', f), open = can && calcOn;
   if (fresh) { B.calcKey(cal, 'C'); seen.disconnect(); fab.classList.remove('off'); if (f) seen.observe(f); }
   calc.hidden = !open; fab.hidden = !can || open; root.classList.toggle('calc-on', open);
   xs.forEach(x => x.inputMode = open ? 'none' : 'numeric'); // 電卓があるときは端末のキーボードを出さない
@@ -308,11 +350,22 @@ const calcSync = fresh => {
   root.style.setProperty('--calc', open ? calc.offsetHeight + 'px' : '0px');
   calcDraw(); headSync();
 };
-const calcToggle = on => {
+// 問題を上に出し入れすると表の位置がずれるので、見ていた欄を同じ高さに戻す
+let srcAt = 0;
+const hold = fn => {
+  const box = $('.src', main); if (!box || innerWidth > 759) return fn();
+  const see = $$('form [data-k]', main).find(x => { const r = x.getBoundingClientRect(); return x.offsetParent && r.bottom > 60 && r.top < innerHeight - 130; });
+  const y = see?.getBoundingClientRect().top; if (box.scrollTop) srcAt = box.scrollTop;
+  fn(); box.scrollTop = srcAt;
+  const low = getComputedStyle(box).position === 'sticky' ? parseFloat(getComputedStyle(box).top) + box.offsetHeight + 56 : 0;
+  if (see) scrollBy(0, see.getBoundingClientRect().top - Math.max(y, low)); else if (low) box.nextElementSibling.scrollIntoView();
+  headSync();
+};
+const calcToggle = on => hold(() => {
   const had = document.activeElement === dest; document.activeElement?.blur?.();
   calcOn = on; calcSync();
   if (on) { calc.focus({ preventScroll: true }); if (had) dest.scrollIntoView({ block: 'nearest' }); } else fab.focus({ preventScroll: true });
-};
+});
 const calcPress = x => {
   if (x === 'x') return calcToggle(false);
   if (x === 'put') {
@@ -336,6 +389,9 @@ main.addEventListener('click', e => { const n = calcOn && !calc.hidden && e.targ
 const acts = {
   addrow: b => { const f = b.closest('form'), a = readSlip(f), v = f.dataset.f === 'mock' ? mk.js[mk.tab] : run.cur, n = a[0].length + 1; const box = document.createElement('div'); box.innerHTML = slipForm(v, a, n); $('.je', f).replaceWith($('.je', box)); if (n >= 5) b.remove(); sums(); calcSync(); },
   review: () => start(due().slice(0, 20), '今日の復習', 'home'),
+  calc: () => calcToggle(true),
+  peek: b => hold(() => { b.textContent = root.classList.toggle('peek') ? '問題を閉じる' : '問題を見る'; headSync(); }),
+  step: b => { const s = b.closest('.steps'), i = +b.dataset.i; $$('.step', s).forEach((x, n) => x.hidden = n !== i); $$('.tabs button', s).forEach((x, n) => x.setAttribute('aria-pressed', n === i)); calcSync(); s.scrollIntoView(); },
   mix: () => start(mixIds(), '仕訳10問', location.hash === '#drill' ? 'drill' : 'home'),
   wrong: () => start(B.shuffle(wrongs(), Math.random).slice(0, 20).map(q => q.id), '間違えた問題', location.hash === '#drill' ? 'drill' : 'home'),
   weak: () => start(B.weakSet(st.q, st.t, era(), Math.random), '苦手を10問', location.hash === '#drill' ? 'drill' : 'home'),
