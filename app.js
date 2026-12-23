@@ -1,6 +1,6 @@
 {
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
-const main = $('#main'), KEY = 'boki.v1', yen = B.yen;
+const main = $('#main'), root = document.documentElement, KEY = 'boki.v1', yen = B.yen;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 // ---- 記録 ----
@@ -56,8 +56,9 @@ const entry = (dr, cr) => `<table class="slip"><thead><tr><th>借方</th><th>貸
 const text = t => t.split('//').join('<br>');
 // 電卓を開いているとき、押すと電卓に入る金額
 const nums = t => t.replace(/¥\d[\d,]*/g, m => `<span class="num">${m}</span>`);
-const problem = (v, extra = '') => `<div class="top"><span>${B.topics[v.topic]}</span><span>${extra}</span></div><p class="q">${nums(text(v.text))}</p>`;
-const result = (v, dr, cr, good) => `<div class="res" role="status">${circle(good)}<h2>${good ? '正解' : '不正解'}</h2>${good ? '' : `<p style="padding-right:84px">${B.hint(v, dr, cr)}</p>`}${entry(v.dr, v.cr)}<p>${v.ex}</p>${good ? '' : '<p class="small">「間違えた問題」に入れました。ホームからいつでも解き直せます。</p>'}</div>`;
+// 模試では分野名を出さない（答えのヒントになるため）
+const problem = (v, extra = '', exam) => `<div class="top"><span>${exam ? '' : B.topics[v.topic]}</span><span>${extra}</span></div><p class="q">${nums(text(v.text))}</p>`;
+const result = (v, dr, cr, good) => `<div class="res" role="status">${circle(good)}<h2>${good ? '正解' : '不正解'}</h2>${good || !B.hint(v, dr, cr) ? '' : `<p style="padding-right:84px">${B.hint(v, dr, cr)}</p>`}${entry(v.dr, v.cr)}<p>${v.ex}</p>${good ? '' : '<p class="small">「間違えた問題」に入れました。ホームからいつでも解き直せます。</p>'}</div>`;
 
 const bookHTML = (q, ans = {}, graded) => {
   // 欄の名前（行の科目＋列の見出し）。読み上げと、電卓の「入力先」に使う
@@ -79,7 +80,7 @@ const bookHTML = (q, ans = {}, graded) => {
   // 勘定の表は、スマホでは借方と貸方を上下に分けて横スクロールをなくす
   const narrow = matchMedia('(max-width:640px)').matches;
   const half = (t, ti, from, side) => `<table class="bk half"><caption>${t.cap}　${side}</caption><thead><tr>${t.head.slice(from, from + 3).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => r.slice(from, from + 3).every(c => c === '') ? '' : `<tr>${r.slice(from, from + 3).map((c, i) => cell(c, `${ti}-${ri}-${from + i}`, t)).join('')}</tr>`).join('')}</tbody></table>`;
-  const table = (t, ti) => narrow && t.head.join() === '日付,摘要,借方,日付,摘要,貸方' ? `<div class="halves">${half(t, ti, 0, '借方')}${half(t, ti, 3, '貸方')}</div>` : `<div class="scroll"><table class="bk ${t.cls || ''}"><caption>${t.cap}</caption><thead>${t.head2 ? `<tr>${t.head2.map(([h, n]) => `<th colspan="${n}">${h}</th>`).join('')}</tr>` : ''}<tr>${t.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((c, ci) => cell(c, `${ti}-${ri}-${ci}`, t)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = (t, ti) => narrow && t.head.join() === '日付,摘要,借方,日付,摘要,貸方' ? `<div class="halves">${half(t, ti, 0, '借方')}${half(t, ti, 3, '貸方')}</div>` : `<div class="tbl"><div class="hd" aria-hidden="true"></div><div class="scroll"><table class="bk ${t.cls || ''}"><caption>${t.cap}</caption><thead>${t.head2 ? `<tr>${t.head2.map(([h, n]) => `<th colspan="${n}">${n > 1 ? `<span class="g">${h}</span>` : h}</th>`).join('')}</tr>` : ''}<tr>${t.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((c, ci) => cell(c, `${ti}-${ri}-${ci}`, t)).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   let out = `<div class="q">${nums(q.text)}</div>`, open = 0;
   q.tables.forEach((t, i) => { if ((t.pair || 0) !== open) { if (open) out += '</div>'; if (t.pair) out += '<div class="pair">'; open = t.pair || 0; } out += table(t, i); });
   return out + (open ? '</div>' : '');
@@ -90,6 +91,23 @@ const getter = a => (t, r, c) => a[`${t}-${r}-${c}`] ?? '';
 
 const ask = (msg, yes) => new Promise(done => { const d = $('#ask'); $('#askText').textContent = msg; $('#askYes').textContent = yes; $('#askYes').onclick = () => { d.close(); done(true); }; $('#askNo').onclick = () => d.close(); d.onclose = () => done(false); d.showModal(); });
 const put = (html, keep) => { main.innerHTML = html; if (!keep) { scrollTo(0, 0); const h = $('h1', main); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } sums(); calcSync(true); };
+// 帳簿の表は、下へ動かしても列の見出しが残るように、見出しの写しを上に固定する
+const headSync = () => {
+  const top = Math.max(0, ...[$('header'), $('.bar2', main), root.classList.contains('calc-on') && $('#bk .q, [data-f=mock] .q', main)].map(e => { const c = e && getComputedStyle(e); return c?.position === 'sticky' ? parseFloat(c.top) + e.offsetHeight : 0; }));
+  let high = 0;
+  $$('.tbl', main).forEach(w => {
+    const s = $('.scroll', w), t = $('table', s), hd = $('.hd', w), box = document.createElement('div'), c = t.cloneNode(false);
+    c.innerHTML = `<colgroup>${[...t.tHead.rows[t.tHead.rows.length - 1].cells].map(x => `<col style="width:${x.getBoundingClientRect().width}px">`).join('')}</colgroup>${t.tHead.outerHTML}`;
+    c.style.cssText = `table-layout:fixed;max-width:none;width:${t.offsetWidth}px`; box.append(c); hd.replaceChildren(box); hd.style.top = top + 'px';
+    const move = () => { box.scrollLeft = s.scrollLeft; }; s.onscroll = move; move();
+    high = Math.max(high, c.offsetHeight);
+    const lead = [...t.rows[t.rows.length - 1].cells].filter(x => getComputedStyle(x).position === 'sticky').reduce((n, x) => n + x.offsetWidth, 4) + 'px'; s.style.scrollPaddingLeft = lead; w.style.setProperty('--lead', lead);
+  });
+  root.style.scrollPaddingTop = high ? top + high + 8 + 'px' : ''; headShow();
+};
+// 出す直前に幅を測り直す（書体の読み込みや入力で列の幅が変わるため）
+const headShow = () => $$('.hd', main).forEach(h => { const t = $('.scroll table', h.parentNode), y = parseFloat(h.style.top); const was = h.classList.contains('on'), on = h.classList.toggle('on', t.tHead.getBoundingClientRect().top < y && t.getBoundingClientRect().bottom > y + h.firstChild.offsetHeight + 40); if (on && !was) headSync(); });
+addEventListener('scroll', headShow, { passive: true }); addEventListener('resize', () => headSync());
 
 // ---- 連続して解く ----
 let run = null;
@@ -111,6 +129,7 @@ const check = f => {
   $$('select,input', f).forEach(x => x.disabled = true); $('[data-do=addrow]', f)?.remove(); $('.err', f)?.remove();
   $('.acts', f).insertAdjacentHTML('beforebegin', result(run.cur, dr, cr, good)); calcSync();
   const b = $('.acts .btn', f); b.textContent = location.hash !== '#play' ? '続けて10問解く' : run.i + 1 < run.ids.length ? '次の問題' : '結果を見る';
+  $('.acts', f).classList.add('next'); if ($('#rest')) $('#rest').innerHTML = rest(); // ホームの一覧にもすぐ反映する
   $('.res', f).scrollIntoView({ block: 'nearest' }); b.focus({ preventScroll: true });
 };
 const finish = () => {
@@ -130,17 +149,21 @@ const APPS = [['テスト仕様書ドリル', 'JSTQB Foundation Level', 'https:/
 const appList = () => `<ul class="list">${APPS.map(([n, s, u]) => `<li><a href="${u}"><span class="t"><b>${n}</b><small>${s}</small></span><span class="v">開く</span></a></li>`).join('')}</ul>`;
 const apps = () => put(`<div class="wrap read"><h1>ほかの勉強アプリ</h1>${appList()}</div>`);
 const home = () => {
-  const d = due(), ls = lessons(), next = ls.find(l => !st.les[l.id]), n = ls.filter(l => st.les[l.id]).length;
+  const d = due(), ls = lessons();
   const day = +today().replace(/-/g, ''), learnt = [...new Set(ls.filter(l => st.les[l.id]).flatMap(l => l.js))].filter(i => B.inEra(B.byId[i], era()));
   const pool = learnt.length ? learnt : ['g01', 'z02', 'e06', 'e04', 'd03'];
   const id = d[0] || pool[day % pool.length];
   run = { ids: [id], i: 0, title: '今日の1問', back: 'home', miss: [], cur: B.issue(id, era(), day), done: null };
-  const wr = wrongs().length, wk = B.weakTopics(st.t, era()), all = B.journals.filter(q => B.inEra(q, era())), done = all.filter(q => st.q[q.id]?.last).length;
   const left = st.date ? B.daysTo(today(), st.date) : null;
-  put(`<div class="desk"><div class="wrap"><h1>今日の1問</h1><form class="paper" data-f="slip">${problem(run.cur, left > 0 ? `試験まで${left}日` : left === 0 ? '試験は今日です' : '日商簿記3級')}${slipForm(run.cur)}<div class="acts"><button class="btn main">答え合わせ</button></div></form></div></div>
-  <div class="wrap">${canSave ? '' : '<p class="err">このブラウザでは記録を保存できません。プライベートモードを解除してください。</p>'}
-  ${st.when ? '' : `<section class="read"><h2>はじめての方へ</h2><p>日商簿記3級の勉強が、最初から模擬試験までできます。登録はいりません。記録はこの端末に残ります。簿記がはじめてなら、上の問題は飛ばしてレッスン1から読んでください。</p>${whenForm()}</section>`}
-  <div class="cols"><section><h2>今日やること</h2><ul class="list">
+  const first = !st.when || !(Object.keys(st.q).length || Object.keys(st.les).length);
+  put(`${first ? `<section class="wrap"><div class="read"><h1>はじめての方へ</h1><p>日商簿記3級の勉強が、最初から模擬試験までできます。登録はいりません。記録はこの端末に残ります。</p>${whenForm()}<div class="acts"><a class="btn main" href="#lesson-${ls[0].id}">レッスン1から始める</a></div><p class="small">簿記を習ったことがある方は、下の問題から始められます。</p></div></section>` : ''}<div class="desk"><div class="wrap"><h1>今日の1問</h1><form class="paper" data-f="slip">${problem(run.cur, left > 0 ? `試験まで${left}日` : left === 0 ? '試験は今日です' : '日商簿記3級')}${slipForm(run.cur)}<div class="acts"><button class="btn main">答え合わせ</button></div></form></div></div>
+  <div class="wrap">${canSave ? '' : '<p class="err">このブラウザでは記録を保存できません。プライベートモードを解除してください。</p>'}<div id="rest">${rest()}</div></div>`);
+};
+// ホームの下半分。1問解くたびに作り直す
+const rest = () => {
+  const d = due(), ls = lessons(), next = ls.find(l => !st.les[l.id]), n = ls.filter(l => st.les[l.id]).length;
+  const wr = wrongs().length, wk = B.weakTopics(st.t, era()), all = B.journals.filter(q => B.inEra(q, era())), done = all.filter(q => st.q[q.id]?.last).length;
+  return `<div class="cols"><section><h2>今日やること</h2><ul class="list">
     ${d.length ? `<li><button class="row" data-do="review"><span class="t"><b>今日の復習</b><small>忘れたころにもう一度出しています</small></span><span class="v pen">${d.length}問</span></button></li>` : ''}
     <li>${wr ? `<button class="row" data-do="wrong"><span class="t"><b>間違えた問題</b><small>正解するまでここに残ります</small></span><span class="v pen">${wr}問</span></button>` : '<div class="row"><span class="t"><b>間違えた問題</b><small>今はありません。間違えるとここに入り、いつでも解き直せます。</small></span></div>'}</li>
     <li>${wk.length ? `<button class="row" data-do="weak"><span class="t"><b>苦手を重点的に解く</b><small>${wk.map(x => B.topics[x.k]).join('、')}</small></span><span class="v pen">10問</span></button>` : `<div class="row"><span class="t"><b>苦手な分野</b><small>${Object.values(st.t).some(h => h.length >= 3) ? '今のところ見つかっていません。' : '同じ分野を3問以上解くと、自動で見つけます。'}</small></span></div>`}</li>
@@ -149,7 +172,7 @@ const home = () => {
   <h2>ほかの勉強アプリ</h2>${appList()}</section>
   <section><h2>いまの成績</h2><div class="tee" role="group" aria-label="仕訳${all.length}問のうち、できた${done}問、残り${all.length - done}問"><p>仕訳 ${all.length}問</p><div><span>できた</span><b>${done}</b></div><div><span>残り</span><b>${all.length - done}</b></div></div>
   <h2>試験の形</h2><p>3級は60分で3題以内、70%以上で合格です。このアプリでは、次のように対応しています。</p><ul class="list">
-    <li><a href="#drill"><span class="t"><b>第1問</b><small>仕訳</small></span><span class="v">${B.points(era())[0]}点</span></a></li><li><a href="#books"><span class="t"><b>第2問</b><small>帳簿、勘定記入、語句</small></span><span class="v">${B.points(era())[1]}点</span></a></li><li><a href="#books"><span class="t"><b>第3問</b><small>決算</small></span><span class="v">${B.points(era())[2]}点</span></a></li></ul></section></div></div>`);
+    <li><a href="#drill"><span class="t"><b>第1問</b><small>仕訳</small></span><span class="v">${B.points(era())[0]}点</span></a></li><li><a href="#books"><span class="t"><b>第2問</b><small>帳簿、勘定記入、語句</small></span><span class="v">${B.points(era())[1]}点</span></a></li><li><a href="#books"><span class="t"><b>第3問</b><small>決算</small></span><span class="v">${B.points(era())[2]}点</span></a></li></ul></section></div>`;
 };
 const lessonList = () => {
   const ls = lessons(), parts = [...new Set(ls.map(l => l.part))];
@@ -214,7 +237,7 @@ const mockRun = (tab = 0) => {
   if (Date.now() >= st.mock.end) return mockEnd(true);
   mk.tab = tab; const a = st.mock.ans, has = k => k in a && JSON.stringify(a[k]).replace(/[\[\]{}",]/g, '');
   const tabs = [...mk.js.map((_, i) => `${i + 1}`), '第2問(1)', '第2問(2)', '第3問'];
-  const body = tab < 15 ? `<form class="paper" data-f="mock" style="border:1px solid var(--rule)">${problem(mk.js[tab], `第1問 ${tab + 1} / 15`)}${slipForm(mk.js[tab], a[tab])}</form>`
+  const body = tab < 15 ? `<form class="paper" data-f="mock" style="border:1px solid var(--rule)">${problem(mk.js[tab], `第1問 ${tab + 1} / 15`, true)}${slipForm(mk.js[tab], a[tab])}</form>`
     : `<form data-f="mock"><h2 style="margin-top:0">${(tab < 17 ? mk.bs[tab - 15] : mk.cs).title}</h2>${bookHTML(tab < 17 ? mk.bs[tab - 15] : mk.cs, a[tab])}</form>`;
   put(`<div class="wrap"><div class="bar2"><span class="time" role="timer" aria-label="残り時間"></span><button class="btn main" data-do="mockend">採点する</button></div><h1 hidden>模擬試験</h1>
   <div class="nums">${tabs.map((t, i) => `<button data-do="tab" data-i="${i}" class="${has(i) ? 'has' : ''}" ${i === tab ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>${body}
@@ -259,7 +282,7 @@ const route = () => {
 const mixIds = () => { const js = B.shuffle(B.journals.filter(q => B.inEra(q, era())), Math.random); return js.sort((a, b) => (st.q[a.id]?.last === 0 ? 0 : st.q[a.id] ? 2 : 1) - (st.q[b.id]?.last === 0 ? 0 : st.q[b.id] ? 2 : 1)).slice(0, 25).sort(() => Math.random() - .5).slice(0, 10).map(q => q.id); };
 
 // ---- 電卓 ----
-const cal = B.calcNew(), calc = $('#calc'), fab = $('#fab'), root = document.documentElement;
+const cal = B.calcNew(), calc = $('#calc'), fab = $('#fab');
 let calcOn = false, tipped = false, dest = null; // dest＝「入れる」で書き込む欄
 calc.innerHTML = '<div class="top"><output><small></small><b>0</b></output><button type="button" class="put" data-c="put">入れる</button><button type="button" class="x" data-c="x" aria-label="電卓を閉じる">閉じる</button></div><div class="keys">'
   + ['7', '8', '9', '÷', 'C', '4', '5', '6', '×', '←', '1', '2', '3', '−', '%', '0', '00', '.', '＋', '＝'].map(x => `<button type="button" data-c="${x}" ${{ C: 'aria-label="すべて消す"', '←': 'aria-label="1文字消す"' }[x] || ''} class="${/[\d.]/.test(x) ? '' : x === '＝' ? 'eq' : 'op'}">${x}</button>`).join('') + '</div>';
@@ -280,7 +303,7 @@ const calcSync = fresh => {
   if (!xs.includes(dest)) setDest(xs.find(x => !x.value) || xs[0]); else setDest(dest);
   if (!open) dest?.classList.remove('dest');
   root.style.setProperty('--calc', open ? calc.offsetHeight + 'px' : '0px');
-  calcDraw();
+  calcDraw(); headSync();
 };
 const calcToggle = on => {
   const had = document.activeElement === dest; document.activeElement?.blur?.();

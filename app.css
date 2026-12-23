@@ -65,6 +65,10 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--link);outline-of
 .res{margin-top:22px;position:relative;min-height:72px}
 .en{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}.en span:last-child{margin-left:auto}
 .res h2{padding-right:84px;color:var(--pen);margin:0 0 12px;font-size:24px}
+.res h2+.slip{margin-top:44px}
+/* 採点後の「次の問題」は、スクロールしなくても押せるように下に残す */
+.next{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom,0px));background:var(--slip);margin:0;padding:10px 0;z-index:2}.res{scroll-margin-bottom:136px}
+@media(min-width:760px){.next{bottom:0}.res{scroll-margin-bottom:76px}}
 .err{color:var(--pen);font-weight:700}
 
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -106,7 +110,15 @@ td.r{text-align:right;white-space:nowrap}
 .bk input[type=checkbox]{width:24px;height:24px;min-height:0;display:block;margin:6px auto;accent-color:var(--band)}
 .bk.tb{max-width:520px}.bk.tb td:nth-child(2){text-align:center}
 .bk.ws td:first-child,.bk.ws th:first-child{position:sticky;left:0;background:var(--bg);z-index:1;min-width:96px;max-width:150px;font-size:14px;line-height:1.4}
+.bk.ws td:first-child,.bk.ws th:first-child,.bk.dt td:nth-child(2),.bk.dt th:nth-child(2){box-shadow:-4px 0 var(--bg),inset -1px 0 var(--rule)}.bk.ws td:first-child,.bk.ws th:first-child{left:-1px}
+.bk.ws th{white-space:nowrap}.g{position:sticky;left:calc(var(--lead,0px) + 5px)}
+/* 日付と摘要の2列を左に残す */
+.bk.dt td:first-child,.bk.dt th:first-child{min-width:46px;max-width:46px;width:46px;white-space:nowrap}
+.bk.dt td:nth-child(2),.bk.dt th:nth-child(2){position:sticky;left:45px;z-index:1;box-shadow:-1px 0 var(--rule),inset -1px 0 var(--rule);background:var(--bg);min-width:80px;font-size:14px;line-height:1.4}
 .bk.words td:first-child{width:62%}
+/* 見出しの写し。高さ0で置き、本物の見出しが隠れたときだけ見せる */
+.hd{position:sticky;height:0;z-index:2;visibility:hidden}.hd.on{visibility:visible}
+.hd>div{overflow:hidden;background:var(--bg);border-bottom:2px solid var(--link)}
 .pair{display:grid;gap:0 20px}@media(min-width:900px){.pair{grid-template-columns:1fr 1fr;align-items:start}}
 .bad{outline:2px solid var(--pen)!important}.fix{display:block;color:var(--pen);font-weight:700;font-size:14px;text-align:right}
 .good{outline:2px solid var(--link)}
