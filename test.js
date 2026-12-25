@@ -54,6 +54,7 @@ for (const q of B.books) {
   if (/w$/.test(q.id)) { const s = q.tables[0].rows, col = c => s.slice(0, -1).reduce((t, r) => t + (B.isCell(r[c]) ? r[c].n : +r[c] || 0), 0), last = s[s.length - 1]; for (let c = 1; c < 9; c++) ok(col(c) === (last[c].n ?? last[c]), `精算表の合計 ${q.id} ${c}`); }
 }
 for (const era of ['old', 'new']) for (let s = 0; s < 400; s++) { const m = B.makeMock(era, s); ok(new Set(m.j).size === 15 && new Set(m.b).size === 2 && [...m.j, ...m.b, m.c].every(i => B.inEra(B.byId[i], era)), '模試 ' + s); ok(B.byId[m.b[0]].kan && !B.byId[m.b[1]].kan && B.byId[m.c].full, '模試の構成 ' + s); }
+ok(!B.foreign({ q: {} }) && !B.foreign({ q: { g01: {} } }) && B.foreign({ q: { '111a': {} } }) && B.foreign({ app: 'jstqb', q: {} }), '別のアプリの記録');
 ok(B.mockSame({ era: 'new', seed: 7, ids: B.mockIds('new', 7) }) && !B.mockSame({ era: 'new', seed: 7 }) && !B.mockSame({ era: 'new', seed: 7, ids: B.mockIds('new', 8) }), '途中の模試の照合');
 ok(B.mockScore(15, [{ ok: 5, all: 5 }, { ok: 3, all: 3 }], { ok: 9, all: 9 }, 'new').total === 100, '満点'); ok(B.mockScore(15, [{ ok: 5, all: 5 }, { ok: 3, all: 3 }], { ok: 9, all: 9 }, 'old').total === 100, '満点 旧');
 let r = B.learn(null, false, '2026-12-31'); ok(r.due === '2027-01-01' && r.box === 0, '復習1'); r = B.learn(r, true, '2027-01-01'); ok(r.due === '2027-01-04', '復習2'); ok(B.learn(r, true, '2027-01-02').box === r.box, '早い復習では進めない');

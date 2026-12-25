@@ -405,7 +405,7 @@ const acts = {
   tab: b => { mockSave(); mockRun(+b.dataset.i); },
   mockend: async () => { mockSave(); const n = 18 - Object.values(st.mock.ans).filter(x => JSON.stringify(x).replace(/[\[\]{}",]/g, '')).length; if (await ask(n ? `まだ${n}題が空欄です。採点しますか？` : '採点しますか？', '採点する') && st.mock) mockEnd(); },
   export: async () => { const t = JSON.stringify(st); $('#data').value = t; try { await navigator.clipboard.writeText(t); $('#msg').textContent = 'コピーしました。'; } catch { $('#data').select(); $('#msg').textContent = '上の文字をすべて選んでコピーしてください。'; } },
-  import: async () => { let o; try { o = JSON.parse($('#data').value); if (!o || typeof o.q !== 'object') throw 0; } catch { $('#msg').textContent = '読み込めませんでした。コピーした文字が途中で切れていないか確認してください。'; return; } if (await ask('この端末の記録を、貼り付けた記録に置き換えますか？', '置き換える')) { st = clean(o); mk = null; save(); prefs(); $('#msg').textContent = '読み込みました。'; } },
+  import: async () => { let o; try { o = JSON.parse($('#data').value); if (!o || !o.q || typeof o.q !== 'object' || B.foreign(o)) throw 0; } catch { $('#msg').textContent = '読み込めませんでした。このアプリの記録か、コピーした文字が途中で切れていないか確認してください。'; return; } if (await ask('この端末の記録を、貼り付けた記録に置き換えますか？', '置き換える')) { st = clean(o); mk = null; save(); prefs(); $('#msg').textContent = '読み込みました。'; } },
   wipe: async () => { if (await ask('学習記録と設定をすべて消します。元に戻せません。', '消す')) { st = blank(); mk = null; save(); prefs(); } }
 };
 main.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) acts[b.dataset.do](b); });

@@ -130,6 +130,8 @@ B.makeMock = (era, seed) => {
   const third = B.shuffle(B.books.filter(q => q.part === 3 && q.full && B.inEra(q, era)), r)[0];
   return { era, seed, j: B.shuffle(pick, r).map(q => q.id), b: second.map(q => q.id), c: third.id };
 };
+// ほかの学習アプリの記録か。名札があるか、問題の番号が1つも合わないもの
+B.foreign = o => !!o.app || (Object.keys(o.q).length > 0 && !Object.keys(o.q).some(k => B.byId[k]));
 // 途中の模試を復元してよいか。問題を足したり直したりすると、同じ seed でも別の問題が出る
 B.mockIds = (era, seed) => { const m = B.makeMock(era, seed); return [...m.j, ...m.b, m.c].join(' '); };
 B.mockSame = m => m.ids === B.mockIds(m.era, m.seed);
