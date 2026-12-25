@@ -21,7 +21,7 @@ const clean = o => {
   for (const [d, n] of Object.entries(o.days || {})) if (dt(d)) s.days[d] = num(n);
   if (Array.isArray(o.mocks)) s.mocks = o.mocks.filter(m => m && dt(m.d)).map(m => ({ d: m.d, s: num(m.s) })).slice(-30);
   const m = o.mock;
-  if (m && ['old', 'new'].includes(m.era) && Number.isInteger(m.seed) && Number.isFinite(m.end)) s.mock = { era: m.era, seed: m.seed, end: m.end, ans: m.ans && typeof m.ans === 'object' ? m.ans : {} };
+  if (m && ['old', 'new'].includes(m.era) && Number.isInteger(m.seed) && Number.isFinite(m.end) && B.mockSame(m)) s.mock = { era: m.era, seed: m.seed, end: m.end, ids: m.ids, ans: m.ans && typeof m.ans === 'object' ? m.ans : {} };
   return s;
 };
 let st = blank(), canSave = true;
@@ -135,7 +135,7 @@ const readBook = el => { const a = {}; $$('[data-k]', el).forEach(x => { const v
 const getter = a => (t, r, c) => a[`${t}-${r}-${c}`] ?? '';
 
 const ask = (msg, yes) => new Promise(done => { const d = $('#ask'); $('#askText').textContent = msg; $('#askYes').textContent = yes; $('#askYes').onclick = () => { d.close(); done(true); }; $('#askNo').onclick = () => d.close(); d.onclose = () => done(false); d.showModal(); });
-const put = (html, keep) => { root.classList.remove('peek'); main.innerHTML = html; if (!keep) { scrollTo(0, 0); const h = $('h1', main); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } sums(); calcSync(true); };
+const put = (html, keep) => { root.classList.remove('peek'); srcAt = 0; main.innerHTML = html; if (!keep) { scrollTo(0, 0); const h = $('h1', main); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } sums(); calcSync(true); };
 // 帳簿の表は、下へ動かしても列の見出しが残るように、見出しの写しを上に固定する
 const headSync = () => {
   const top = Math.max(0, ...[$('header'), $('.bar2', main), $('.src, [data-f=mock] .q', main)].map(e => { const c = e && getComputedStyle(e); return c?.position === 'sticky' ? parseFloat(c.top) + e.offsetHeight : 0; }));
@@ -159,16 +159,17 @@ let run = null;
 const start = (ids, title, back, lesson) => { run = { ids, i: 0, title, back, lesson, miss: [], cur: null, done: null }; if (location.hash === '#play') play(); else location.hash = 'play'; };
 const play = () => {
   if (!run) { location.hash = 'home'; return; }
+  if (run.done) { run.i++; run.done = null; } // 採点後に別の画面から戻ったときも、次の問題へ進む
   if (run.i >= run.ids.length) return finish();
-  run.cur = B.issue(run.ids[run.i], era(), seed()); run.done = null;
+  run.cur = B.issue(run.ids[run.i], era(), seed());
   put(`<div class="desk"><div class="wrap"><h1>${run.title}</h1><form class="paper" data-f="slip">${problem(run.cur, `${run.i + 1} / ${run.ids.length}`)}${slipForm(run.cur)}<div class="acts"><button class="btn main">答え合わせ</button></div></form></div></div>`);
 };
 const check = f => {
-  if (run.done) { run.i++; return play(); }
-  const a = readSlip(f), dr = rowsOf(a[0]), cr = rowsOf(a[1]);
+  if (run.done) return play();
+  const a = readSlip(f), dr = rowsOf(a[0]), cr = rowsOf(a[1]), now = JSON.stringify(a), told = f.dataset.warn === now; // 注意は、同じ内容でもう一度押したときだけ飛ばす
   $('.err', f)?.remove();
-  if ([...dr, ...cr].some(([x, v]) => !x !== !v) && !f.dataset.warn) { f.dataset.warn = 1; $('.acts', f).insertAdjacentHTML('beforebegin', '<p class="err" role="alert">科目か金額が入っていない行があります。このまま採点するなら、もう一度押してください。</p>'); return; }
-  if (!dr.length && !cr.length && !f.dataset.warn) { f.dataset.warn = 1; $('.acts', f).insertAdjacentHTML('beforebegin', '<p class="err" role="alert">まだ何も入っていません。分からなければ、もう一度押すと答えを見られます。</p>'); return; }
+  if ([...dr, ...cr].some(([x, v]) => !x !== !v) && !told) { f.dataset.warn = now; $('.acts', f).insertAdjacentHTML('beforebegin', '<p class="err" role="alert">科目か金額が入っていない行があります。このまま採点するなら、もう一度押してください。</p>'); return; }
+  if (!dr.length && !cr.length && !told) { f.dataset.warn = now; $('.acts', f).insertAdjacentHTML('beforebegin', '<p class="err" role="alert">まだ何も入っていません。分からなければ、もう一度押すと答えを見られます。</p>'); return; }
   const good = B.gradeJournal(run.cur, dr, cr); run.done = true; if (!good) run.miss.push(run.cur.id);
   learned(run.cur.id, good);
   $$('select,input', f).forEach(x => x.disabled = true); $('[data-do=addrow]', f)?.remove(); $('.err', f)?.remove();
@@ -355,7 +356,7 @@ let srcAt = 0;
 const hold = fn => {
   const box = $('.src', main); if (!box || innerWidth > 759) return fn();
   const see = $$('form [data-k]', main).find(x => { const r = x.getBoundingClientRect(); return x.offsetParent && r.bottom > 60 && r.top < innerHeight - 130; });
-  const y = see?.getBoundingClientRect().top; if (box.scrollTop) srcAt = box.scrollTop;
+  const y = see?.getBoundingClientRect().top; if (root.matches('.peek,.calc-on')) srcAt = box.scrollTop;
   fn(); box.scrollTop = srcAt;
   const low = getComputedStyle(box).position === 'sticky' ? parseFloat(getComputedStyle(box).top) + box.offsetHeight + 56 : 0;
   if (see) scrollBy(0, see.getBoundingClientRect().top - Math.max(y, low)); else if (low) box.nextElementSibling.scrollIntoView();
@@ -400,7 +401,7 @@ const acts = {
   again: () => start([...new Set(run.miss)], 'もう一度', run.back, run.lesson),
   lessonjs: () => start(quiz.js, quiz.l.title, 'lessons', quiz.l.id),
   pick, redo: () => book(bk.id), fresh: async () => { if (await ask('この問題に入れた内容を消しますか？', '消す')) { delete st.draft[bk.id]; save(); book(bk.id); } },
-  mockstart: () => { st.mock = { era: era(), seed: seed(), end: Date.now() + 36e5, ans: {} }; mk = null; save(); mockRun(); },
+  mockstart: () => { const e = era(), n = seed(); st.mock = { era: e, seed: n, ids: B.mockIds(e, n), end: Date.now() + 36e5, ans: {} }; mk = null; save(); mockRun(); },
   tab: b => { mockSave(); mockRun(+b.dataset.i); },
   mockend: async () => { mockSave(); const n = 18 - Object.values(st.mock.ans).filter(x => JSON.stringify(x).replace(/[\[\]{}",]/g, '')).length; if (await ask(n ? `まだ${n}題が空欄です。採点しますか？` : '採点しますか？', '採点する') && st.mock) mockEnd(); },
   export: async () => { const t = JSON.stringify(st); $('#data').value = t; try { await navigator.clipboard.writeText(t); $('#msg').textContent = 'コピーしました。'; } catch { $('#data').select(); $('#msg').textContent = '上の文字をすべて選んでコピーしてください。'; } },

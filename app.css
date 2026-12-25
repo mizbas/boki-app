@@ -154,9 +154,10 @@ dialog .acts{justify-content:flex-end;margin-bottom:0}
 .calc-on{scroll-padding-bottom:calc(var(--calc) + 12px)}
 .calc-on .num{text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer;padding:5px 0}
 .amt.dest{outline:3px solid var(--pen);outline-offset:0}
-:where(.calc-on) .paper .q,.calc-on .src,.peek .src{position:sticky;top:52px;max-height:36vh;overflow-y:auto;background:var(--bg);z-index:3;border-bottom:1px solid var(--rule);padding:6px 0}
+:where(.calc-on) .paper .q,.calc-on .src{position:sticky;top:52px;max-height:36vh;overflow-y:auto;background:var(--bg);z-index:3;border-bottom:1px solid var(--rule);padding:6px 0}
 .calc-on .paper .q{background:var(--slip)}.calc-on .bar2~* .q,:is(.calc-on,.peek) .bar2~* .src{top:118px}.src .q{margin-bottom:10px}.calc-on .bar2~* .src .q{position:static}
 @media(max-width:759px){
+  .peek .src{position:sticky;top:52px;overflow-y:auto;background:var(--bg);z-index:3;padding:6px 0}
   .calc-on{scroll-padding-top:28vh}
   .calc-on body{padding-bottom:calc(var(--calc) + 12px)}
   .calc-on header,.calc-on .bar2{position:static}.calc-on nav{display:none}
@@ -179,7 +180,7 @@ html{overflow-anchor:none}
 @media(max-width:759px){
   .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px)) 0;padding:6px 16px;background:var(--bg);border-top:1px solid var(--rule);z-index:5}
   .tools .btn{min-height:44px;padding:4px;color:var(--link)}.calc-on .tools,:root:has(.tools) #fab{display:none}
-  :root:has(.tools) body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
+  :root:not(.calc-on):has(.tools) body{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
   .peek .src{max-height:32vh;border-bottom:2px solid var(--link)}
 }
 .steps h2,.cards h2{font:inherit;font-weight:700;margin:20px 0 8px}

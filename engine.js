@@ -130,6 +130,9 @@ B.makeMock = (era, seed) => {
   const third = B.shuffle(B.books.filter(q => q.part === 3 && q.full && B.inEra(q, era)), r)[0];
   return { era, seed, j: B.shuffle(pick, r).map(q => q.id), b: second.map(q => q.id), c: third.id };
 };
+// 途中の模試を復元してよいか。問題を足したり直したりすると、同じ seed でも別の問題が出る
+B.mockIds = (era, seed) => { const m = B.makeMock(era, seed); return [...m.j, ...m.b, m.c].join(' '); };
+B.mockSame = m => m.ids === B.mockIds(m.era, m.seed);
 // 配点。2027年4月からの45・25・30点は商工会議所の発表（https://www.kentei.ne.jp/51504）
 B.points = era => era === 'new' ? [45, 25, 30] : [45, 20, 35];
 B.mockScore = (jOk, books, third, era) => {

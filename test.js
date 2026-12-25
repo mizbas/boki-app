@@ -15,6 +15,7 @@ for (const q of B.journals) {
     for (const [a] of [...v.dr, ...v.cr]) ok(v.opts.includes(a), '正解が選択肢にない ' + q.id);
     ok(B.gradeJournal(v, v.dr.slice().reverse(), v.cr), '採点 ' + q.id);
     ok(!B.gradeJournal(v, v.cr, v.dr), '左右逆を正解にした ' + q.id);
+    { const up = x => x.map(([a, n]) => [a, n + 1]); ok(!B.gradeJournal(v, v.dr, []) && !B.gradeJournal(v, [], v.cr) && !B.gradeJournal(v, v.dr, up(v.cr)) && !B.gradeJournal(v, up(v.dr), v.cr), '誤答を正解にした ' + q.id); }
   }
 }
 // 解説。金額の根拠があること、書いてある計算が合っていること
@@ -36,7 +37,7 @@ for (const q of B.books) for (const e of typeof q.ex === 'string' ? [q.ex] : q.e
   w(['現金過不足'], ['現金'], '現金過不足', '借方', '不足を記録'); w(['通信費'], ['現金過不足'], '現金過不足', '貸方', '不足の記録を消す'); w(['現金過不足'], ['売掛金'], '現金過不足', '借方', '過剰の記録を消す'); w(['損益'], ['繰越利益剰余金'], '損益', '借方', '利益を移す'); w(['売上'], ['損益'], '売上', '借方', '損益へ移す'); }
 for (const a in B.near) { ok(B.groupOf[a], 'near ' + a); for (const b of B.near[a].split(' ')) ok(B.groupOf[b], 'near先 ' + b); }
 for (const l of B.lessons) { for (const j of l.js) { ok(B.byId[j], l.id + ' ' + j); ok(!l.era || !B.byId[j].era || l.era === B.byId[j].era, 'レッスンの範囲 ' + l.id + j); } for (const q of l.qs) ok(q.length === 3 && q[1].length >= 2 && new Set(q[1]).size === q[1].length, '確認問題 ' + l.id); }
-B.scenarios.forEach((sc, i) => {
+B.scenarios.forEach(sc => {
   const r = B.closing(sc), net = Object.values(r.cur).reduce((a, b) => a + b, 0), re = -r.tb['繰越利益剰余金'];
   print(sc.name, '繰越利益剰余金', re, '当期純利益', r.net);
   ok(net === 0, '整理後の貸借 ' + sc.name); ok(re > 0, '繰越利益剰余金がマイナス ' + sc.name); ok(r.net > 0, '純利益 ' + sc.name);
@@ -53,6 +54,7 @@ for (const q of B.books) {
   if (/w$/.test(q.id)) { const s = q.tables[0].rows, col = c => s.slice(0, -1).reduce((t, r) => t + (B.isCell(r[c]) ? r[c].n : +r[c] || 0), 0), last = s[s.length - 1]; for (let c = 1; c < 9; c++) ok(col(c) === (last[c].n ?? last[c]), `精算表の合計 ${q.id} ${c}`); }
 }
 for (const era of ['old', 'new']) for (let s = 0; s < 400; s++) { const m = B.makeMock(era, s); ok(new Set(m.j).size === 15 && new Set(m.b).size === 2 && [...m.j, ...m.b, m.c].every(i => B.inEra(B.byId[i], era)), '模試 ' + s); ok(B.byId[m.b[0]].kan && !B.byId[m.b[1]].kan && B.byId[m.c].full, '模試の構成 ' + s); }
+ok(B.mockSame({ era: 'new', seed: 7, ids: B.mockIds('new', 7) }) && !B.mockSame({ era: 'new', seed: 7 }) && !B.mockSame({ era: 'new', seed: 7, ids: B.mockIds('new', 8) }), '途中の模試の照合');
 ok(B.mockScore(15, [{ ok: 5, all: 5 }, { ok: 3, all: 3 }], { ok: 9, all: 9 }, 'new').total === 100, '満点'); ok(B.mockScore(15, [{ ok: 5, all: 5 }, { ok: 3, all: 3 }], { ok: 9, all: 9 }, 'old').total === 100, '満点 旧');
 let r = B.learn(null, false, '2026-12-31'); ok(r.due === '2027-01-01' && r.box === 0, '復習1'); r = B.learn(r, true, '2027-01-01'); ok(r.due === '2027-01-04', '復習2'); ok(B.learn(r, true, '2027-01-02').box === r.box, '早い復習では進めない');
 for (const d of ['2027-01-04', '2027-01-11', '2027-01-25', '2027-02-24']) r = B.learn(r, true, d); ok(r.due === null, '復習卒業 ' + JSON.stringify(r));
@@ -85,4 +87,9 @@ for (const q of B.books.filter(q => /^c\d+f$/.test(q.id))) for (const t of q.tab
   ok(new Set(names).size === names.length, '同じ科目が2行 ' + q.id);
   ok(t.rows.slice(0, -1).reduce((x, r) => x + g(r[r.length - 1]), 0) === g(t.rows[t.rows.length - 1].slice(-1)[0]), '貸借対照表の合計 ' + q.id + t.cap);
 }
+// 答えの控え。うっかり変えたり消したりしたら失敗にする。答えを意図して変えたときは、確かめてから HASH を書き換える
+{ const HASH = -1352803412; let h = 0;
+  for (const c of JSON.stringify([B.journals.map(q => [q.id, q.dr, q.cr]), B.scenarios.map(s => B.closing(s).entries.map(e => [e.dr, e.cr]))])) h = (Math.imul(h, 31) + c.codePointAt(0)) | 0;
+  ok(h === HASH, '答えが変わった（今の値 ' + h + '）'); }
 print(bad ? `失敗 ${bad} / ${cnt}` : `成功 ${cnt}件`);
+if (bad) throw 'test NG'; // この jsc は quit(1) でも 0 で終わるので、例外で失敗にする
