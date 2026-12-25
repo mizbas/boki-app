@@ -7,7 +7,7 @@
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding:64px 0 calc(72px + env(safe-area-inset-bottom,0px))}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "BIZ UDPGothic","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
-h1,h2,.cap,.score,.brand,.tee b,.han{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:800}
+h1,h2,.cap,.score,.tee b,.han{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:800}
 h1{font-size:clamp(29px,5vw,42px);line-height:1.25;margin:0 0 12px;outline:0}
 h2{font-size:22px;line-height:1.4;margin:36px 0 10px}
 p{margin:0 0 14px}a{color:var(--link)}
@@ -18,9 +18,10 @@ button{cursor:pointer}
 .read{max-width:42em}
 .small{font-size:14px;color:var(--sub)}
 
-header{display:flex;align-items:center;gap:14px;background:var(--band);color:#fff;padding:0 16px;min-height:52px;position:sticky;top:0;z-index:5}
+/* 題字の大きさと間隔は、ほかの勉強アプリとそろえる。読み込む書体を使うと、表示の途中で文字がずれる */
+header{display:flex;align-items:center;gap:8px;background:var(--band);color:#fff;font-family:"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;padding:0 16px;min-height:52px;position:sticky;top:0;z-index:5}
 header a{color:#fff;text-decoration:none}
-.brand{font-size:19px;flex:1}.cog{font-size:14px;padding:12px 0;white-space:nowrap}
+.brand{font-weight:700;font-size:17px;flex:1;padding:10px 0}.cog{font-size:14px;padding:12px 4px;white-space:nowrap}
 nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav a{color:var(--sub);text-align:center;font-size:13px;line-height:1.4;padding:7px 0 8px;border-top:3px solid transparent;margin-top:-1px;white-space:nowrap}
 nav svg{display:block;width:23px;height:23px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
@@ -28,7 +29,7 @@ nav a[aria-current]{color:var(--link);font-weight:700;border-color:var(--link)}
 @media(min-width:760px){
   html{scroll-padding-bottom:0}body{padding-bottom:40px}.brand{flex:none}
   nav{position:static;display:flex;background:none;border:0;flex:1;gap:4px;padding:0}
-  nav svg{display:none}nav a{color:#fff;font-size:15px;line-height:1.75;padding:14px 12px 11px;border:0;border-bottom:3px solid transparent;margin:0}nav a[aria-current]{color:#fff;border-color:#fff}
+  nav svg{display:none}nav a{color:#fff;font-size:15px;padding:14px 12px 11px;border:0;border-bottom:3px solid transparent;margin:0}nav a[aria-current]{color:#fff;border-color:#fff}
 }
 
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 20px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);font-weight:700;text-decoration:none}
